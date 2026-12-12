@@ -3,6 +3,7 @@ name: Terraform checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +37,7 @@ jobs:
         run: docker compose -f ../docker-compose.yml up -d
 
       - name: Wait for Floci
+        id: wait_for_floci
         run: |
           for attempt in $(seq 1 30); do
             if curl --silent --output /dev/null --max-time 5 http://localhost:4566/; then
@@ -50,6 +52,18 @@ jobs:
 
       - name: Plan against Floci
         run: terraform plan -input=false -lock=false
+
+      - name: Apply to temporary Floci
+        if: github.event_name == 'workflow_dispatch'
+        run: terraform apply -input=false -auto-approve -lock=false
+
+      - name: Verify Terraform state
+        if: github.event_name == 'workflow_dispatch'
+        run: terraform state list
+
+      - name: Destroy temporary Floci resources
+        if: always() && github.event_name == 'workflow_dispatch' && steps.wait_for_floci.outcome == 'success'
+        run: terraform destroy -input=false -auto-approve -lock=false
 
       - name: Stop Floci
         if: always()
