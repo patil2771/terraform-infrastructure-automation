@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   terraform:
-    name: Format and validate
+    name: Format, validate, and plan against Floci
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,3 +31,26 @@ jobs:
 
       - name: Validate configuration
         run: terraform validate
+
+      - name: Start Floci
+        run: docker compose -f ../docker-compose.yml up -d
+
+      - name: Wait for Floci
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --silent --output /dev/null --max-time 5 http://localhost:4566/; then
+              echo "Floci is responding"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Floci did not respond on port 4566" >&2
+          docker compose -f ../docker-compose.yml logs
+          exit 1
+
+      - name: Plan against Floci
+        run: terraform plan -input=false -lock=false
+
+      - name: Stop Floci
+        if: always()
+        run: docker compose -f ../docker-compose.yml down
