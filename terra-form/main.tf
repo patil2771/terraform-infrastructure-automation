@@ -6,26 +6,27 @@ locals {
   }
 }
 
-resource "aws_s3_bucket" "portfolio" {
-  bucket = var.s3_bucket_name
-  tags   = local.common_tags
+module "portfolio" {
+  source = "./modules/portfolio"
+
+  s3_bucket_name      = var.s3_bucket_name
+  dynamodb_table_name = var.dynamodb_table_name
+  ssm_parameter_name  = var.ssm_parameter_name
+  app_name            = var.app_name
+  common_tags         = local.common_tags
 }
 
-resource "aws_dynamodb_table" "portfolio" {
-  name         = var.dynamodb_table_name
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "id"
-  tags         = local.common_tags
-
-  attribute {
-    name = "id"
-    type = "S"
-  }
+moved {
+  from = aws_s3_bucket.portfolio
+  to   = module.portfolio.aws_s3_bucket.portfolio
 }
 
-resource "aws_ssm_parameter" "app_name" {
-  name  = var.ssm_parameter_name
-  type  = "String"
-  value = var.app_name
-  tags  = local.common_tags
+moved {
+  from = aws_dynamodb_table.portfolio
+  to   = module.portfolio.aws_dynamodb_table.portfolio
+}
+
+moved {
+  from = aws_ssm_parameter.app_name
+  to   = module.portfolio.aws_ssm_parameter.app_name
 }
